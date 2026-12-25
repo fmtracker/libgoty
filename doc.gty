@@ -16,6 +16,6 @@
 //
 // The client never retries. When the server says how long to wait, [Error.RetryAfter] has it.
 //
-// The package is written in goty, in the .gty files. The .go files next to them, which goty export
-// writes, make it work in programs of plain Go too.
+// The package is written in goty. Its versions have the .go files that goty export writes too, so it
+// also works in programs of plain Go.
 package fmtracker

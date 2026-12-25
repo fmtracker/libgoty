@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call: # from release.yml
 
 permissions:
   contents: read
@@ -12,22 +13,15 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  GOTY: github.com/MARCROCK22/goty/cmd/goty@v0.13.0
-
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
-        with:
-          go-version: stable
-          cache: false # nothing to download but goty
-      - run: go install "$GOTY"
+      - uses: ./.github/actions/setup-goty
       - run: goty test -race -shuffle=on -cover ./...
 
-  # The .go files that goty export wrote, for programs without goty.
+  # The .go files that a version would have, without goty.
   go:
     runs-on: ubuntu-latest
     strategy:
@@ -36,6 +30,8 @@ jobs:
         go: ["1.26", stable] # the oldest go.mod allows, and the newest
     steps:
       - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-goty
+      - run: goty export ./...
       - uses: actions/setup-go@v7
         with:
           go-version: ${{ matrix.go }}
@@ -44,17 +40,14 @@ jobs:
 
   contract:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: internal/contract
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: ./.github/actions/setup-goty
         with:
-          go-version: stable
           cache-dependency-path: internal/contract/go.sum
-      - run: go install "$GOTY"
+      - run: goty export ./... # it is another module, which imports the .go files
       - run: goty test -race ./...
+        working-directory: internal/contract
 
   integration:
     runs-on: ubuntu-latest
@@ -72,11 +65,7 @@ jobs:
         options: --health-cmd "pg_isready -U femme" --health-interval 2s --health-timeout 5s --health-retries 15
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
-        with:
-          go-version: stable
-          cache: false
-      - run: go install "$GOTY"
+      - uses: ./.github/actions/setup-goty
       - uses: actions/cache@v6
         id: femme
         with:
@@ -119,13 +108,9 @@ jobs:
         working-directory: ${{ matrix.module }}
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
-        with:
-          go-version: stable
-          cache: false
-      - run: go install "$GOTY"
+      - uses: ./.github/actions/setup-goty
+      - run: goty export ./... # internal/contract imports the .go files
+        working-directory: .
       - run: goty mod tidy -diff
       - run: goty fmt -d ./...
       - run: goty vet -tags integration ./...
-      - if: matrix.module == '.'
-        run: goty export -check ./...

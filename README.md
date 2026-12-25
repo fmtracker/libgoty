@@ -9,6 +9,9 @@ no dependencies outside the standard library.
 goty get github.com/fmtracker/libgoty # or go get
 ```
 
+This repository has only the `.gty` files. The [versions](https://github.com/fmtracker/libgoty/tags)
+have their translation to Go too, so import one of them: `@main` has nothing that `go` can compile.
+
 The package is called `fmtracker`:
 
 ```go
@@ -77,14 +80,12 @@ match client.Profile(ctx, "alice") {
 
 ## Development
 
-The code is in the `.gty` files. The `.go` file next to each one is its translation, for the programs
-that import the library: never edit it. After a change:
+After a change:
 
 ```sh
 goty test ./...
 goty vet ./...
 goty fmt ./...
-goty export ./... # writes the .go files; CI fails if they are not up to date
 ```
 
 Tests run in GitHub Actions, in three layers:
@@ -94,12 +95,20 @@ Tests run in GitHub Actions, in three layers:
 - `internal/contract`: the client against a copy of femme's
   [`openapi.yaml`](https://github.com/fmtracker/femme/blob/main/openapi/openapi.yaml). It fails when
   the document has something the client does not. It is a module of its own, for its dependencies, so
-  it uses the `.go` files of the client: run `goty export ./...` before it.
+  it uses the `.go` files of the client: before it, run `goty export ./...` in the root, which writes
+  them where git ignores them.
 - `integration_test.gty`: the client against a real femme, built at the commit that
   [`ci.yml`](.github/workflows/ci.yml) names.
 
 To follow a change in femme's API, update that commit and the copy of `openapi.yaml`, and make the
 tests pass again.
+
+To publish a version, run the [release](.github/workflows/release.yml) workflow on `main`. It runs the
+tests, and puts the tag on a commit of its own, which has the `.go` files and is in no branch:
+
+```sh
+gh workflow run release.yml -f version=v0.2.0
+```
 
 ## License
 

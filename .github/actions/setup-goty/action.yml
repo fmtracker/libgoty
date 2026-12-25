@@ -1,0 +1,16 @@
+name: setup-goty
+description: Installs Go, and the goty that tests the code and writes the .go files of the versions
+inputs:
+  cache-dependency-path:
+    description: The go.sum of what to cache, if there is something to download
+    default: ""
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@v7
+      with:
+        go-version: stable
+        cache: ${{ inputs.cache-dependency-path != '' }}
+        cache-dependency-path: ${{ inputs.cache-dependency-path }}
+    - run: go install github.com/MARCROCK22/goty/cmd/goty@v0.13.0
+      shell: bash

@@ -1,2 +1,5 @@
 *.out
 *.test
+
+# What goty export writes. Only the commits of the versions have it.
+*.go

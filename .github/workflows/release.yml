@@ -1,0 +1,55 @@
+name: release
+
+# Publishes a version: a tag on a commit that has the .go files too, for the programs that import the
+# library. That commit is in no branch, so main has only the .gty files.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Such as v0.2.0. Once published, it cannot change
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  VERSION: ${{ inputs.version }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::versions come from main, not from $GITHUB_REF"; exit 1
+          fi
+          # From v2 on, the path of the module would have to end in /v2.
+          if ! [[ $VERSION =~ ^v[01]\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::$VERSION is not a version such as v0.2.0"; exit 1
+          fi
+          if [ -n "$(git ls-remote --tags origin "refs/tags/$VERSION")" ]; then
+            echo "::error::$VERSION exists already"; exit 1
+          fi
+
+  ci:
+    needs: check
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-goty
+      - run: goty export ./...
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --detach
+          git add --force -- '*.go'
+          git commit --message "$VERSION"
+          git tag "$VERSION"
+          git push origin "refs/tags/$VERSION"
